@@ -225,3 +225,4 @@ __marimo__/
 # Reply labelling: progress and customer data
 .label_progress/
 /Q3 2026*.csv
+!/Q3 2026 Labeled Email Replies.csv
