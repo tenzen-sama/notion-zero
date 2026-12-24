@@ -59,7 +59,7 @@ All 840 `reply_id`s are unique and each has one valid label. No row is marked `n
 
 **What was wrong:** the model labelled identical replies the same way but filled in these two columns unevenly. For example, the 40 "Not this quarter" replies came back as "Not this quarter" (13), blank (22) or "this quarter" (5), which reads as the opposite. "Our IT lead" and "IT lead" were both used, and 8 of 11 unmonitored-mailbox replies had no front desk.
 
-**Fix:** fixed rules on the reply body replaced the model's values in both columns, with no model requests. The rules are in `label_replies.py` and run whenever the CSV is written.
+**Fix:** fixed rules replaced the model's values in both columns, with no model requests. The rules are in `label_replies.py` and run whenever the CSV is written.
 
 | Reply says | `follow_up_timing` | Replies | Rows changed |
 |---|---|---:|---:|
@@ -69,7 +69,12 @@ All 840 `reply_id`s are unique and each has one valid label. No row is marked `n
 | "Maybe in a few months" | In a few months | 28 | 28 |
 | "on leave until the 2nd" | the 2nd | 14 | 10 |
 | "travelling this week" | After this week | 18 | 18 |
-| Anything else | blank | 678 | 33 |
+| "We'd like to start next month" | Next month | 11 | 11 |
+| "before month end" | Before month end | 8 | 8 |
+| "I'm out of the office with limited email access", with "away until next week" in the subject | Next week | 10 | 10 |
+| Anything else | blank | 649 | 7 |
+
+A timing in the body always wins over the subject line, so "the 2nd" and "travelling this week" are kept even when the subject says "away until next week". The same out-of-office reply with any other subject stays blank, and so do unmonitored mailboxes.
 
 | Reply points to | `referred_to` | Replies | Rows changed |
 |---|---|---:|---:|
@@ -81,13 +86,15 @@ All 840 `reply_id`s are unique and each has one valid label. No row is marked `n
 | The front desk (unmonitored mailbox) | Front desk | 11 | 11 |
 | No one | blank | 717 | 0 |
 
-**`reason`:** 8 automatic replies said "until next week" while their timing is now blank, so that phrase was removed: RPL-0314, RPL-0405, RPL-0476, RPL-0532, RPL-0618, RPL-0821, RPL-0828, RPL-0831.
+**`reason`:** RPL-0314, an unmonitored mailbox, said "until next week" while its timing is blank, so that phrase was removed.
 
-**Rows changed:** 239 of 840 in total: `follow_up_timing` in 155, `referred_to` in 87 and `reason` in 8 (some rows changed in more than one column). Some changes are wording or capitals only.
+**Rows changed from the model's answers:** 242 of 840 in total: `follow_up_timing` in 158, `referred_to` in 87 and `reason` in 1 (some rows changed in more than one column). Some changes are wording or capitals only.
 
-**Checked afterwards:** still 840 rows and 840 unique `reply_id`s, every `intent_label` is the same as before, and identical replies match in both columns.
+**Done in two passes:** the first changed 239 rows but blanked the "next month", "before month end" and "next week" timings. The second added the rules for those three. It changed `follow_up_timing` in 29 rows and put back the model's original `reason` in 7 of them.
 
-**Timings the rules leave blank:** 33 values were blanked under "anything else". They include "next month" (11 order-form requests), "before month end" (5 quote requests) and "next week" from the subject line of 13 automatic replies. The wording is still in the original subject and body columns.
+**Checked afterwards:** still 840 rows and 840 unique `reply_id`s, every `intent_label` is the same as before, and replies with the same subject and body match in both columns.
+
+**Timings still blanked:** 7 values. Four are "when I'm back" and three are "next week" from the subject line of unmonitored mailboxes.
 
 ## Prompts
 

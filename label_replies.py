@@ -49,6 +49,8 @@ TIMING_RULES = [
     (r"\bmaybe in a few months\b", "In a few months"),
     (r"\bon leave until (the \d+(?:st|nd|rd|th))\b", None),
     (r"\btravelling this week\b", "After this week"),
+    (r"\blike to start next month\b", "Next month"),
+    (r"\bbefore month end\b", "Before month end"),
 ]
 REFERRAL_RULES = [
     (r"\bour IT lead handles\b", "IT lead"),
@@ -265,9 +267,18 @@ def apply_rules(rules, body):
     return ""
 
 
+def follow_up_timing(row):
+    """Timing in the body wins; the subject counts only for a plain out-of-office reply."""
+    timing = apply_rules(TIMING_RULES, row["reply_body"])
+    if (not timing and re.search(r"\bout of the office with limited email access\b", row["reply_body"], re.IGNORECASE)
+            and re.search(r"\baway until next week\b", row["reply_subject"], re.IGNORECASE)):
+        return "Next week"
+    return timing
+
+
 def clean(row, result):
     """Apply the fixed rules. Never touches intent_label or needs_review."""
-    timing = apply_rules(TIMING_RULES, row["reply_body"])
+    timing = follow_up_timing(row)
     reason = result["reason"]
     if not timing:  # the reason must not give a return time that the column leaves blank
         reason = re.sub(r"( stating away)? until next week", "", reason)
@@ -303,13 +314,13 @@ def verify(path, rows, fields):
     out, out_fields = read_csv(path)
     values = {}
     for r in out:
-        values.setdefault(r["reply_body"], set()).add((r["follow_up_timing"], r["referred_to"]))
+        values.setdefault((r["reply_subject"], r["reply_body"]), set()).add((r["follow_up_timing"], r["referred_to"]))
     checks = {
         "same rows, order and original values": [{f: r[f] for f in fields} for r in out] == rows,
         "columns are the originals plus the five new ones": out_fields == fields + NEW_FIELDS,
         "reply_ids are unique": len({r["reply_id"] for r in out}) == len(out),
         "every row has one valid label": all(r["intent_label"] in LABELS for r in out),
-        "identical replies match in follow_up_timing and referred_to": all(len(v) == 1 for v in values.values()),
+        "identical replies (same subject and body) match in follow_up_timing and referred_to": all(len(v) == 1 for v in values.values()),
         "every needs_review is yes or no": all(r["needs_review"] in ("yes", "no") for r in out),
     }
     for name, ok in checks.items():
