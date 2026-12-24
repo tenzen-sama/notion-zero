@@ -55,15 +55,39 @@ All 840 `reply_id`s are unique and each has one valid label. No row is marked `n
 - **Failed requests:** two, both HTTP 503 from the provider ("content safety screening is temporarily unavailable"). Both batches succeeded on the first retry.
 - **Script changed after the 30-reply test:** it now sends up to four batches at once, because the test batch took 2m47s, and the request timeout went from 300 to 420 seconds. The model, its instructions and its settings stayed the same.
 
-## Known limits
+## Clean-up of follow_up_timing and referred_to
 
-The labels are consistent, but the model filled in the free-text fields unevenly for identically worded replies. These values were left as returned:
+**What was wrong:** the model labelled identical replies the same way but filled in these two columns unevenly. For example, the 40 "Not this quarter" replies came back as "Not this quarter" (13), blank (22) or "this quarter" (5), which reads as the opposite. "Our IT lead" and "IT lead" were both used, and 8 of 11 unmonitored-mailbox replies had no front desk.
 
-- **`follow_up_timing`, "Not this quarter" replies:** 13 say "Not this quarter", 22 are blank, and 5 say only "this quarter", which reads as the opposite: RPL-0321, RPL-0406, RPL-0649, RPL-0715, RPL-0818.
-- **`follow_up_timing`, "Check back in Q1?" replies:** 4 of 32 say "until next year" instead of Q1: RPL-0714, RPL-0734, RPL-0743, RPL-0749.
-- **`follow_up_timing`, stated but left blank:** "after our planning cycle" in RPL-0547 and RPL-0570; "before month end" in RPL-0233, RPL-0674 and RPL-0685.
-- **`follow_up_timing`, automatic replies:** 16 hold vague wording such as "as soon as I can", "when I'm back" or "this week", not a return date.
-- **`referred_to`:** the "front desk" is missing from 8 of 11 unmonitored-mailbox replies, and some values include "our" ("our IT lead" and "IT lead").
+**Fix:** fixed rules on the reply body replaced the model's values in both columns, with no model requests. The rules are in `label_replies.py` and run whenever the CSV is written.
+
+| Reply says | `follow_up_timing` | Replies | Rows changed |
+|---|---|---:|---:|
+| "Not this quarter" | Not this quarter | 40 | 27 |
+| "Check back in Q1?" | Q1 | 32 | 9 |
+| "after our planning cycle" | After planning cycle | 30 | 30 |
+| "Maybe in a few months" | In a few months | 28 | 28 |
+| "on leave until the 2nd" | the 2nd | 14 | 10 |
+| "travelling this week" | After this week | 18 | 18 |
+| Anything else | blank | 678 | 33 |
+
+| Reply points to | `referred_to` | Replies | Rows changed |
+|---|---|---:|---:|
+| Our IT lead | IT lead | 21 | 8 |
+| Procurement | Procurement | 23 | 0 |
+| Our head of engineering | Head of engineering | 23 | 23 |
+| Our office manager | Office manager | 24 | 24 |
+| Our ops manager | Ops manager | 21 | 21 |
+| The front desk (unmonitored mailbox) | Front desk | 11 | 11 |
+| No one | blank | 717 | 0 |
+
+**`reason`:** 8 automatic replies said "until next week" while their timing is now blank, so that phrase was removed: RPL-0314, RPL-0405, RPL-0476, RPL-0532, RPL-0618, RPL-0821, RPL-0828, RPL-0831.
+
+**Rows changed:** 239 of 840 in total: `follow_up_timing` in 155, `referred_to` in 87 and `reason` in 8 (some rows changed in more than one column). Some changes are wording or capitals only.
+
+**Checked afterwards:** still 840 rows and 840 unique `reply_id`s, every `intent_label` is the same as before, and identical replies match in both columns.
+
+**Timings the rules leave blank:** 33 values were blanked under "anything else". They include "next month" (11 order-form requests), "before month end" (5 quote requests) and "next week" from the subject line of 13 automatic replies. The wording is still in the original subject and body columns.
 
 ## Prompts
 
