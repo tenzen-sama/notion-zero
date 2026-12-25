@@ -78,3 +78,9 @@ Run by `test_lookups.js` in Chrome, comparing the page with `call_list.csv`.
 | 10 | Paying accounts | Pass: all 60 show the "Already a customer" banner |
 
 The same test also checked all 1,200 accounts for blanks and against the call list, and all matched.
+
+## Screenshot of a paying account
+
+ACC-10059 looked up in the page:
+
+![Lookup of ACC-10059, Design Studio, with the "Already a customer" banner](screenshot-paying-account-ACC-10059.png)
