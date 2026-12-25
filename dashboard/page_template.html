@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call list dashboard</title>
+<style>
+  :root {
+    --ink: #1d2524; --muted: #596563; --line: #d3dad8; --page: #f1f4f3; --card: #fff; --focus: #1c5fc4;
+    --now: #0b6b3f; --week: #8f4a00; --nurture: #475a73; --stop: #b0202c; --customer: #4a2a91;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 20px 20px 48px; }
+  h1 { font-size: 20px; margin: 0 0 14px; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; align-items: start; }
+  label { display: block; font-weight: 600; margin-bottom: 5px; }
+  input { width: 100%; height: 48px; padding: 0 14px; border: 2px solid #7f8c89; border-radius: 6px; background: #fff; }
+  .row { display: flex; gap: 8px; }
+  .row input { min-width: 0; }
+  .go { flex: none; height: 48px; padding: 0 22px; border: 0; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 600; }
+  .shortcuts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+  .shortcuts button, .back { min-height: 42px; padding: 0 16px; border: 1px solid #7f8c89; border-radius: 6px; background: #fff; font-weight: 600; }
+  .shortcuts button:hover, .back:hover { background: #e4eae8; }
+
+  .picker { position: relative; }
+  .options { position: absolute; z-index: 2; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; max-height: 340px; overflow: auto;
+             list-style: none; background: #fff; border: 1px solid #7f8c89; border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / .16); }
+  .options li { padding: 8px 10px; border-radius: 4px; cursor: pointer; }
+  .options li.active, .options li[role=option]:hover { background: #dfe9fa; }
+  .options b { font-weight: 600; }
+  .options span { display: block; color: var(--muted); font-size: 15px; }
+
+  #output { margin-top: 18px; }
+  .message { padding: 22px 24px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; font-size: 21px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .banner { padding: 13px 24px; color: #fff; font-size: 25px; font-weight: 700; }
+  .banner.customer { background: var(--customer); }
+  .banner.stop { background: var(--stop); }
+  .body { padding: 18px 24px 22px; }
+  .body h2 { margin: 0; font-size: 27px; line-height: 1.2; }
+  .ids { color: var(--muted); overflow-wrap: anywhere; }
+  .band { display: inline-block; margin: 14px 0 10px; padding: 5px 16px; border-radius: 6px; color: #fff; font-size: 25px; font-weight: 700; }
+  .now { background: var(--now); } .week { background: var(--week); } .nurture { background: var(--nurture); } .stop { background: var(--stop); }
+  .reason { margin: 0 0 16px; font-size: 25px; line-height: 1.35; max-width: 38em; }
+  .numbers { margin: 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .numbers + .numbers { margin-top: 2px; }
+  .back { margin-bottom: 12px; }
+
+  .list-title { font-size: 22px; margin: 0 0 10px; }
+  .list { margin: 0; padding: 0; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .list li + li { border-top: 1px solid var(--line); }
+  .list button { display: grid; grid-template-columns: 84px 1fr 130px; gap: 4px 16px; width: 100%; padding: 13px 20px; border: 0; background: none; text-align: left; }
+  .list button:hover { background: #eef3f1; }
+  .list button:focus-visible { outline-offset: -3px; }
+  .list .n { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .list .who span { color: var(--muted); font-size: 15px; margin-left: 8px; overflow-wrap: anywhere; }
+  .list .score { text-align: right; }
+  .list .why { grid-column: 2 / -1; }
+
+  @media (max-width: 700px) {
+    .tools { grid-template-columns: 1fr; }
+    .list button { grid-template-columns: 1fr auto; padding: 13px 16px; }
+    .list .who, .list .why { grid-column: 1 / -1; }
+    .list .n { order: -2; } .list .score { order: -1; }
+    .list .who span { display: block; margin: 0; }
+    .banner, .body { padding-left: 18px; padding-right: 18px; }
+    .reason, .band, .banner { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Call list dashboard</h1>
+  <div class="tools" id="tools">
+    <form id="id-form" novalidate>
+      <label for="account-id">Account ID</label>
+      <div class="row">
+        <input id="account-id" placeholder="ACC-10001" autocomplete="off" spellcheck="false" autofocus>
+        <button class="go">Look up</button>
+      </div>
+    </form>
+    <div class="picker">
+      <label for="picker">Or pick a workspace</label>
+      <input id="picker" placeholder="Type a workspace name" autocomplete="off" spellcheck="false"
+             role="combobox" aria-expanded="false" aria-controls="options" aria-autocomplete="list">
+      <ul class="options" id="options" role="listbox" aria-label="Workspaces" hidden></ul>
+    </div>
+    <div class="shortcuts">
+      <button type="button" id="show-call-now">Call now list</button>
+      <button type="button" id="show-school">Top school account</button>
+    </div>
+  </div>
+  <div id="output" aria-live="polite"></div>
+</main>
+
+<!-- The call list itself, copied in unchanged by build_dashboard.py. Never edit it here: rebuild the page instead. -->
+<script type="text/csv" id="call-list">
+{{CALL_LIST}}</script>
+
+<script>
+"use strict";
+const COLUMNS = ["call_rank", "account_id", "workspace_name", "company_domain", "domain_type", "already_pays",
+                 "score", "call_priority_band", "call_reason"];
+const BAND_STYLE = { "Call now": "now", "Call this week": "week", "Nurture": "nurture", "Do not call": "stop" };
+const SCHOOL_TYPES = ["university", "k12_school"];
+const $ = id => document.getElementById(id);
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+// Returns every account in rank order, or throws if the list is missing or damaged.
+function loadAccounts() {
+  const [header, ...rows] = parseCsv($("call-list").textContent.trim());
+  const accounts = rows.map(r => Object.fromEntries(header.map((name, i) => [name, r[i]])));
+  if (!accounts.length || accounts.some(a => COLUMNS.some(c => !a[c]))) throw new Error("Call list missing or incomplete");
+  return accounts.sort((a, b) => a.call_rank - b.call_rank);
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+const show = (...nodes) => $("output").replaceChildren(...nodes);
+const clearSearch = () => { $("account-id").value = $("picker").value = ""; };
+const showMessage = text => show(el("p", "message", text));
+
+function resultCard(a) {
+  const card = el("article", "card");
+  if (a.already_pays === "yes") card.append(el("div", "banner customer", "Already a customer"));
+  else if (a.call_priority_band === "Do not call") card.append(el("div", "banner stop", "Do not call"));
+  const body = el("div", "body");
+  body.append(
+    el("h2", "", a.workspace_name),
+    el("div", "ids", `${a.account_id} · ${a.company_domain}`),
+    el("div", `band ${BAND_STYLE[a.call_priority_band]}`, a.call_priority_band),
+    el("p", "reason", a.call_reason),
+    el("p", "numbers rank", `Rank ${Number(a.call_rank).toLocaleString("en-US")} of ${accounts.length.toLocaleString("en-US")}`),
+    el("p", "numbers score", `Score: ${a.score} out of 100`));
+  card.append(body);
+  return card;
+}
+
+function lookUp(typed) {
+  const id = typed.trim().toUpperCase();
+  if (!id) return showMessage("Enter an account ID, such as ACC-10001.");
+  const account = accounts.find(a => a.account_id === id);
+  if (account) return show(resultCard(account));
+  showMessage(/^ACC-\d{5}$/.test(id)
+    ? "This account isn't in the Q3 call list, so it has no score."
+    : "That isn't an account ID. IDs look like ACC-10001. To find an account by name, pick a workspace from the list.");
+}
+
+function showCallNow() {
+  clearSearch();
+  const matches = accounts.filter(a => a.call_priority_band === "Call now");
+  const list = el("ol", "list");
+  for (const a of matches) {
+    const button = el("button");
+    button.type = "button";
+    const who = el("span", "who");
+    who.append(el("b", "", a.workspace_name), el("span", "", `${a.account_id} · ${a.company_domain}`));
+    button.append(el("span", "n", `Rank ${a.call_rank}`), who, el("span", "n score", `${a.score} out of 100`), el("span", "why", a.call_reason));
+    button.addEventListener("click", () => {
+      const back = el("button", "back", "Back to Call now list");
+      back.type = "button";
+      back.addEventListener("click", showCallNow);
+      show(back, resultCard(a));
+      back.focus();
+    });
+    const item = el("li");
+    item.append(button);
+    list.append(item);
+  }
+  show(el("h2", "list-title", `Call now: ${matches.length} accounts`), list);
+}
+
+// Workspace picker: many accounts share a name, so each choice also shows its ID and domain.
+function setUpPicker() {
+  const input = $("picker"), box = $("options");
+  const byName = [...accounts].sort((a, b) => a.workspace_name.localeCompare(b.workspace_name) || a.call_rank - b.call_rank);
+  let matches = [], active = -1;
+
+  function close() {
+    box.hidden = true;
+    active = -1;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+  function open() {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    matches = byName.filter(a => {
+      const text = `${a.workspace_name} ${a.account_id} ${a.company_domain}`.toLowerCase();
+      return words.every(w => text.includes(w));
+    });
+    box.replaceChildren(...matches.map((a, i) => {
+      const li = el("li");
+      li.id = `option-${i}`;
+      li.dataset.i = i;
+      li.setAttribute("role", "option");
+      li.append(el("b", "", a.workspace_name), el("span", "", `${a.account_id} · ${a.company_domain}`));
+      return li;
+    }));
+    if (!matches.length) box.append(el("li", "", "No workspace matches that."));
+    box.hidden = false;
+    box.scrollTop = 0;
+    active = -1;
+    input.setAttribute("aria-expanded", "true");
+    input.removeAttribute("aria-activedescendant");
+  }
+  function highlight(i) {
+    box.children[active]?.classList.remove("active");
+    active = Math.max(0, Math.min(matches.length - 1, i));
+    box.children[active].classList.add("active");
+    box.children[active].scrollIntoView({ block: "nearest" });
+    input.setAttribute("aria-activedescendant", `option-${active}`);
+  }
+  function pick(a) {
+    input.value = a.workspace_name;
+    $("account-id").value = a.account_id;
+    close();
+    lookUp(a.account_id);
+  }
+
+  input.addEventListener("focus", () => { input.select(); if (box.hidden) open(); });
+  input.addEventListener("click", () => { if (box.hidden) open(); });
+  input.addEventListener("input", open);
+  input.addEventListener("blur", close);
+  input.addEventListener("keydown", e => {
+    if (e.key === "Escape") return close();
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (box.hidden) open();
+      if (matches.length) highlight(active + (e.key === "ArrowDown" ? 1 : -1));
+    } else if (e.key === "Enter" && !box.hidden && matches.length && (active >= 0 || matches.length === 1)) {
+      pick(matches[Math.max(active, 0)]);
+    }
+  });
+  box.addEventListener("mousedown", e => e.preventDefault()); // keep focus so the list stays open while clicking or scrolling
+  box.addEventListener("click", e => {
+    const li = e.target.closest("[role=option]");
+    if (li) pick(matches[li.dataset.i]);
+  });
+}
+
+let accounts;
+try {
+  accounts = loadAccounts();
+} catch {
+  $("tools").hidden = true;
+  showMessage("The call list couldn't be loaded, so no scores can be shown. Please ask for a new copy of this page.");
+}
+if (accounts) {
+  $("id-form").addEventListener("submit", e => {
+    e.preventDefault();
+    $("picker").value = "";
+    lookUp($("account-id").value);
+    $("account-id").select();
+  });
+  $("show-call-now").addEventListener("click", showCallNow);
+  $("show-school").addEventListener("click", () => {
+    clearSearch();
+    const school = accounts.find(a => SCHOOL_TYPES.includes(a.domain_type));
+    if (school) show(resultCard(school));
+    else showMessage("There are no school accounts in this call list.");
+  });
+  setUpPicker();
+}
+</script>
+</body>
+</html>
