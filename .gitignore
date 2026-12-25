@@ -226,3 +226,9 @@ __marimo__/
 .label_progress/
 /Q3 2026*.csv
 !/Q3 2026 Labeled Email Replies.csv
+
+# Dashboard: full call list and test tools
+/dashboard/Q3 2026*.csv
+node_modules/
+package-lock.json
+package.json
