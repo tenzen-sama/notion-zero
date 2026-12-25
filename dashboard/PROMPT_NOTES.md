@@ -79,8 +79,30 @@ Run by `test_lookups.js` in Chrome, comparing the page with `call_list.csv`.
 
 The same test also checked all 1,200 accounts for blanks and against the call list, and all matched.
 
+## Added after review
+
+The reviewer suggested two additions, and Claude Code was asked to add both:
+
+- **Whose list?** A picker narrows every list to one rep's accounts, in rank order. Its names come from the call list, so `build_dashboard.py` now copies `rep_owner` into the page. An All accounts button shows a rep's full list, with each account's band or "Already a customer" beside its name. Typing an ID or picking a workspace still finds any account.
+- **Call this week list.** It sits beside the Call now list and works the same way.
+
+The call list's scores, ranks and reasons did not change. Rerunning `test_lookups.js` in Chrome, all 10 lookups still pass, and so do the new checks:
+
+| Check | Result |
+|---|---|
+| Call this week list | Pass: 20 accounts in rank order, no Do not call accounts |
+| Each rep's lists match `call_list.csv` | Pass for all three reps |
+
+| Rep | All accounts | Call now | Call this week |
+|---|---|---|---|
+| Daniel Okafor | 264 | 1 | 8 |
+| Ethan Brooks | 482 | 4 | 8 |
+| Sofia Marquez | 454 | 3 | 4 |
+
+Hannah Weiss requested two of the lookups but owns no accounts in this list, so that name isn't in the picker. All reps shows every account.
+
 ## Screenshot of a paying account
 
-ACC-10059 looked up in the page:
+ACC-10059 looked up in the page, taken before the rep picker and Call this week list were added:
 
 ![Lookup of ACC-10059, Design Studio, with the "Already a customer" banner](screenshot-paying-account-ACC-10059.png)

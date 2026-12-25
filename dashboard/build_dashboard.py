@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).parent
-COLUMNS = ["call_rank", "account_id", "workspace_name", "company_domain", "domain_type", "already_pays",
+COLUMNS = ["call_rank", "account_id", "workspace_name", "company_domain", "domain_type", "already_pays", "rep_owner",
            "score", "call_priority_band", "call_reason"]
 
 
