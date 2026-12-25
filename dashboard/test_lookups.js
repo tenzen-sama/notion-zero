@@ -89,6 +89,42 @@ async function check(name, run) {
     return "all 60 show the Already a customer banner";
   });
 
+  // Reads the list on screen and compares it with the matching rows of the CSV, in rank order.
+  async function listShows(wanted) {
+    const shown = await page.locator(".list button").evaluateAll(b => b.map(x =>
+      [x.querySelector(".n").textContent, x.querySelector(".who span").textContent, x.querySelector(".score").textContent, x.querySelector(".why").textContent]));
+    same(shown, [...wanted].sort((x, y) => x.call_rank - y.call_rank).map(r =>
+      [`Rank ${Number(r.call_rank).toLocaleString("en-US")}`, `${r.account_id} · ${r.company_domain}`, `${r.score} out of 100`, r.call_reason]), "list");
+  }
+  await check("Call this week list", async () => {
+    const wanted = rows.filter(r => r.call_priority_band === "Call this week");
+    same(wanted.every(r => r.score >= 50 && r.already_pays === "no"), true, "scores 50+, none paying");
+    await page.click("#show-call-this-week");
+    await listShows(wanted);
+    return `${wanted.length} accounts in rank order, no Do not call`;
+  });
+  await check("Each rep's own lists", async () => {
+    const reps = [...new Set(rows.map(r => r.rep_owner))].sort(), counts = [];
+    same(await page.locator("#rep option").allTextContents(), ["All reps", ...reps], "rep names");
+    for (const rep of reps) {
+      const own = rows.filter(r => r.rep_owner === rep);
+      await page.click("#show-all");
+      await page.selectOption("#rep", rep);
+      await listShows(own);
+      await page.click("#show-call-now");
+      await listShows(own.filter(r => r.call_priority_band === "Call now"));
+      await page.click("#show-call-this-week");
+      await listShows(own.filter(r => r.call_priority_band === "Call this week"));
+      counts.push(`${rep} ${own.length} (${own.filter(r => r.call_priority_band === "Call now").length} Call now, ${own.filter(r => r.call_priority_band === "Call this week").length} Call this week)`);
+    }
+    await type("ACC-10001");
+    await shows(byId["ACC-10001"]); // typing an ID finds any account, whoever the list is set to
+    await page.selectOption("#rep", "");
+    await page.click("#show-all");
+    await listShows(rows);
+    return counts.join(", ");
+  });
+
   await check("All accounts, no blanks", async () => {
     same(rows.length, 1200, "accounts");
     for (const a of rows) {
@@ -124,7 +160,7 @@ async function check(name, run) {
   if (process.env.SHOTS) {
     const shot = n => page.screenshot({ path: path.join(process.env.SHOTS, `${n}.png`) });
     await type("ACC-10059"); await shot("paying");
-    await page.click("#show-call-now"); await shot("callnow");
+    await page.selectOption("#rep", "Ethan Brooks"); await page.click("#show-all"); await shot("rep"); await page.click("#show-call-this-week"); await shot("callnow");
     await page.fill("#picker", "design"); await shot("picker");
     await page.setViewportSize({ width: 390, height: 760 }); await page.press("#picker", "Escape"); await shot("mobile-list");
     await type("ACC-10809"); await shot("mobile");

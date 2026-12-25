@@ -14,7 +14,7 @@
   body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
   main { max-width: 1000px; margin: 0 auto; padding: 20px 20px 48px; }
   h1 { font-size: 20px; margin: 0 0 14px; }
-  button, input { font: inherit; color: inherit; }
+  button, input, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
@@ -24,7 +24,9 @@
   .row { display: flex; gap: 8px; }
   .row input { min-width: 0; }
   .go { flex: none; height: 48px; padding: 0 22px; border: 0; border-radius: 6px; background: var(--ink); color: #fff; font-weight: 600; }
-  .shortcuts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+  .shortcuts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .shortcuts label { margin: 0; }
+  .shortcuts select { min-height: 42px; padding: 0 10px; border: 1px solid #7f8c89; border-radius: 6px; background: #fff; }
   .shortcuts button, .back { min-height: 42px; padding: 0 16px; border: 1px solid #7f8c89; border-radius: 6px; background: #fff; font-weight: 600; }
   .shortcuts button:hover, .back:hover { background: #e4eae8; }
 
@@ -60,6 +62,8 @@
   .list button:focus-visible { outline-offset: -3px; }
   .list .n { font-weight: 600; font-variant-numeric: tabular-nums; }
   .list .who span { color: var(--muted); font-size: 15px; margin-left: 8px; overflow-wrap: anywhere; }
+  .tag { display: inline-block; margin-left: 10px; padding: 1px 9px; border-radius: 4px; color: #fff; font-size: 14px; font-style: normal; font-weight: 600; }
+  .tag.customer { background: var(--customer); }
   .list .score { text-align: right; }
   .list .why { grid-column: 2 / -1; }
 
@@ -69,6 +73,7 @@
     .list .who, .list .why { grid-column: 1 / -1; }
     .list .n { order: -2; } .list .score { order: -1; }
     .list .who span { display: block; margin: 0; }
+    .tag { margin: 4px 0 0; }
     .banner, .body { padding-left: 18px; padding-right: 18px; }
     .reason, .band, .banner { font-size: 22px; }
   }
@@ -92,7 +97,11 @@
       <ul class="options" id="options" role="listbox" aria-label="Workspaces" hidden></ul>
     </div>
     <div class="shortcuts">
+      <label for="rep">Whose list?</label>
+      <select id="rep"><option value="">All reps</option></select>
       <button type="button" id="show-call-now">Call now list</button>
+      <button type="button" id="show-call-this-week">Call this week list</button>
+      <button type="button" id="show-all">All accounts</button>
       <button type="button" id="show-school">Top school account</button>
     </div>
   </div>
@@ -106,9 +115,10 @@
 <script>
 "use strict";
 const COLUMNS = ["call_rank", "account_id", "workspace_name", "company_domain", "domain_type", "already_pays",
-                 "score", "call_priority_band", "call_reason"];
+                 "rep_owner", "score", "call_priority_band", "call_reason"];
 const BAND_STYLE = { "Call now": "now", "Call this week": "week", "Nurture": "nurture", "Do not call": "stop" };
 const SCHOOL_TYPES = ["university", "k12_school"];
+let listBand = null; // band of the last list shown; null means all accounts
 const $ = id => document.getElementById(id);
 
 function parseCsv(text) {
@@ -174,20 +184,32 @@ function lookUp(typed) {
     : "That isn't an account ID. IDs look like ACC-10001. To find an account by name, pick a workspace from the list.");
 }
 
-function showCallNow() {
+// Shows accounts in rank order: one band, or every band when band is null. "Whose list?" narrows it to one rep.
+function showList(band) {
   clearSearch();
-  const matches = accounts.filter(a => a.call_priority_band === "Call now");
+  listBand = band;
+  const rep = $("rep").value;
+  const matches = accounts.filter(a => (!band || a.call_priority_band === band) && (!rep || a.rep_owner === rep));
   const list = el("ol", "list");
   for (const a of matches) {
     const button = el("button");
     button.type = "button";
     const who = el("span", "who");
     who.append(el("b", "", a.workspace_name), el("span", "", `${a.account_id} · ${a.company_domain}`));
-    button.append(el("span", "n", `Rank ${a.call_rank}`), who, el("span", "n score", `${a.score} out of 100`), el("span", "why", a.call_reason));
+    if (!band) {
+      const paying = a.already_pays === "yes";
+      who.append(el("em", `tag ${paying ? "customer" : BAND_STYLE[a.call_priority_band]}`, paying ? "Already a customer" : a.call_priority_band));
+    }
+    button.append(el("span", "n", `Rank ${Number(a.call_rank).toLocaleString("en-US")}`), who, el("span", "n score", `${a.score} out of 100`), el("span", "why", a.call_reason));
     button.addEventListener("click", () => {
-      const back = el("button", "back", "Back to Call now list");
+      const scrolled = window.scrollY, row = [...list.children].indexOf(item);
+      const back = el("button", "back", `Back to ${band || "All accounts"} list`);
       back.type = "button";
-      back.addEventListener("click", showCallNow);
+      back.addEventListener("click", () => {
+        showList(band);
+        window.scrollTo(0, scrolled);
+        document.querySelectorAll(".list button")[row]?.focus({ preventScroll: true });
+      });
       show(back, resultCard(a));
       back.focus();
     });
@@ -195,7 +217,9 @@ function showCallNow() {
     item.append(button);
     list.append(item);
   }
-  show(el("h2", "list-title", `Call now: ${matches.length} accounts`), list);
+  const count = `${matches.length.toLocaleString("en-US")} account${matches.length === 1 ? "" : "s"}`;
+  const title = el("h2", "list-title", `${band || "All accounts"}: ${count}${rep ? ` for ${rep}` : ""}`);
+  show(title, ...(matches.length ? [list] : []));
 }
 
 // Workspace picker: many accounts share a name, so each choice also shows its ID and domain.
@@ -280,7 +304,11 @@ if (accounts) {
     lookUp($("account-id").value);
     $("account-id").select();
   });
-  $("show-call-now").addEventListener("click", showCallNow);
+  for (const rep of [...new Set(accounts.map(a => a.rep_owner))].sort()) $("rep").append(new Option(rep, rep));
+  $("rep").addEventListener("change", () => showList(listBand));
+  $("show-call-now").addEventListener("click", () => showList("Call now"));
+  $("show-call-this-week").addEventListener("click", () => showList("Call this week"));
+  $("show-all").addEventListener("click", () => showList(null));
   $("show-school").addEventListener("click", () => {
     clearSearch();
     const school = accounts.find(a => SCHOOL_TYPES.includes(a.domain_type));

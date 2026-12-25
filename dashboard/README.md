@@ -6,6 +6,8 @@ A page for Sales Development reps. Before dialling, a rep looks up an account an
 
 Download `call-list-dashboard.html` and double-click it. It opens in your browser and works offline.
 
+To see one rep's accounts in rank order, choose a name under **Whose list?**, then **Call now list**, **Call this week list** or **All accounts**.
+
 ## Where the numbers come from
 
 Every rank, score, band and reason comes from the ranked call list. The page has no numbers typed in by hand. `build_dashboard.py` copies `call_list.csv` into the page unchanged, because browsers block a double-clicked page from reading a separate file.
@@ -32,7 +34,7 @@ To change how the page looks, edit `page_template.html` and run the second comma
 
 ## Test it
 
-`test_lookups.js` runs Daniel's 10 lookups in a real browser, then checks all 1,200 accounts against `call_list.csv`.
+`test_lookups.js` runs Daniel's 10 lookups in a real browser, then checks each rep's lists and all 1,200 accounts against `call_list.csv`.
 
 ```
 npm install playwright
