@@ -103,6 +103,6 @@ Hannah Weiss requested two of the lookups but owns no accounts in this list, so 
 
 ## Screenshot of a paying account
 
-ACC-10059 looked up in the page, taken before the rep picker and Call this week list were added:
+ACC-10059 looked up in the current page:
 
 ![Lookup of ACC-10059, Design Studio, with the "Already a customer" banner](screenshot-paying-account-ACC-10059.png)
